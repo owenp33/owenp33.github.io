@@ -1,27 +1,55 @@
-document.addEventListener('DOMContentLoaded', function () {
-    var canvases = document.querySelectorAll('canvas[data-pdf-thumb]');
-    if (!canvases.length || typeof pdfjsLib === 'undefined') return;
+(function () {
+    var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/';
+    var pdfjsReady = null;
 
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    function loadPdfjs() {
+        if (!pdfjsReady) {
+            pdfjsReady = new Promise(function (resolve, reject) {
+                var script = document.createElement('script');
+                script.src = PDFJS_BASE + 'pdf.min.js';
+                script.onload = function () {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js';
+                    resolve(pdfjsLib);
+                };
+                script.onerror = function () {
+                    pdfjsReady = null;
+                    reject(new Error('pdf.js failed to load'));
+                };
+                document.head.appendChild(script);
+            });
+        }
+        return pdfjsReady;
+    }
 
-    canvases.forEach(function (canvas) {
-        var url = canvas.getAttribute('data-pdf-thumb');
-        pdfjsLib.getDocument(url).promise
+    function showFallbackIcon(canvas) {
+        var icon = document.createElement('i');
+        icon.className = 'fa fa-file-pdf-o doc-thumb-icon';
+        canvas.replaceWith(icon);
+    }
+
+    function render(pdfjs, canvas) {
+        return pdfjs.getDocument(canvas.getAttribute('data-pdf-thumb')).promise
             .then(function (pdf) { return pdf.getPage(1); })
             .then(function (page) {
-                var width = canvas.parentElement.clientWidth || 140;
-                var unscaledViewport = page.getViewport({ scale: 1 });
-                var scale = width / unscaledViewport.width;
+                var scale = canvas.parentElement.clientWidth / page.getViewport({ scale: 1 }).width;
                 var viewport = page.getViewport({ scale: scale });
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
-                var context = canvas.getContext('2d');
-                return page.render({ canvasContext: context, viewport: viewport }).promise;
-            })
-            .catch(function () {
-                var icon = document.createElement('i');
-                icon.className = 'fa fa-file-pdf-o doc-thumb-icon';
-                canvas.replaceWith(icon);
+                return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
             });
+    }
+
+    document.addEventListener('site:pageload', function () {
+        var canvases = document.querySelectorAll('main canvas[data-pdf-thumb]');
+        if (!canvases.length) {
+            return;
+        }
+        loadPdfjs().then(function (pdfjs) {
+            canvases.forEach(function (canvas) {
+                render(pdfjs, canvas).catch(function () { showFallbackIcon(canvas); });
+            });
+        }, function () {
+            canvases.forEach(showFallbackIcon);
+        });
     });
-});
+})();
