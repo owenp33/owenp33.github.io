@@ -5,12 +5,13 @@
         return;
     }
 
-    var SLIDE_MS = 250;
     var links = Array.prototype.slice.call(nav.querySelectorAll('.underline'));
-    var pageLink = nav.querySelector('.underline.active');
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     nav.classList.add('js-nav');
+
+    function activeLink() {
+        return nav.querySelector('.underline.active');
+    }
 
     function moveTo(link) {
         if (!link) {
@@ -26,63 +27,56 @@
     }
 
     function revealActive() {
-        var link = nav.querySelector('.underline.active');
+        var link = activeLink();
         if (link) {
             nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
         }
     }
 
-    function placeWithoutAnimation(link) {
+    function placeWithoutAnimation() {
         indicator.classList.remove('is-animated');
-        moveTo(link);
+        moveTo(activeLink());
         void indicator.offsetWidth;
         indicator.classList.add('is-animated');
     }
 
-    function setActive(link) {
+    function select(link) {
+        if (link === activeLink()) {
+            return;
+        }
         links.forEach(function (l) { l.classList.toggle('active', l === link); });
+        moveTo(link);
     }
 
     revealActive();
-    placeWithoutAnimation(pageLink);
+    placeWithoutAnimation();
 
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function () {
             revealActive();
-            placeWithoutAnimation(nav.querySelector('.underline.active'));
+            placeWithoutAnimation();
         });
     }
 
-    window.addEventListener('resize', function () {
-        placeWithoutAnimation(nav.querySelector('.underline.active'));
-    });
+    window.addEventListener('resize', placeWithoutAnimation);
 
     window.addEventListener('pageshow', function (event) {
         if (event.persisted) {
-            setActive(pageLink);
             revealActive();
-            placeWithoutAnimation(pageLink);
+            placeWithoutAnimation();
         }
     });
 
-    links.forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            if (event.defaultPrevented || event.button !== 0 ||
-                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-                return;
-            }
-            if (link.pathname === window.location.pathname) {
-                event.preventDefault();
-                window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-                return;
-            }
-            if (link === pageLink || reduceMotion) {
-                return;
-            }
-            event.preventDefault();
-            setActive(link);
-            moveTo(link);
-            setTimeout(function () { window.location.href = link.href; }, SLIDE_MS);
-        });
+    document.addEventListener('site:navigate', function (event) {
+        var link = event.detail.link;
+        if (link && links.indexOf(link) !== -1) {
+            select(link);
+        }
+    });
+
+    document.addEventListener('site:pageload', function (event) {
+        var href = event.detail.activeHref;
+        select(links.filter(function (l) { return l.getAttribute('href') === href; })[0] || null);
+        revealActive();
     });
 })();

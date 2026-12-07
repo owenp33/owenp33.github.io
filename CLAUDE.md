@@ -26,7 +26,7 @@ Owen Peterson's portfolio: a static Jekyll site (Jekyll 3.10 via the `github-pag
 | Path | Role |
 | --- | --- |
 | `_config.yml` | Site settings, the `work` collection, front-matter defaults for `_work/`, publish excludes, dev-server no-cache headers |
-| `_layouts/default.html` | Page shell: head, header, `<main>`, footer, `nav.js`, then the page's `scripts` |
+| `_layouts/default.html` | Page shell: head, header, `<main>`, footer, and every site script (loaded once) |
 | `_layouts/work.html` | Template for a single job page (back link, title/dates/org, Markdown body) |
 | `_includes/head.html`, `header.html`, `footer.html` | Site chrome |
 | `_includes/project-card.html`, `document-item.html`, `gallery-item.html`, `role-item.html` | One card per data entry |
@@ -37,11 +37,16 @@ Owen Peterson's portfolio: a static Jekyll site (Jekyll 3.10 via the `github-pag
 | `assets/js/` | Small vanilla-JS modules (below) |
 | `assets/images/`, `assets/documents/`, `assets/fonts/` | Media. Ranade font with its license (`FFL-LICENSE.txt`, which must ship with the font) |
 
-**Page front matter:** `layout`, `title`, `permalink`, plus optional lists:
-- `styles`: CSS files loaded after `main.css`.
-- `scripts`: JS files loaded at the end of the body.
+**Page front matter:** `layout`, `title`, `permalink`, plus an optional `styles` list of CSS files loaded after `main.css`. Those links are marked `data-page-style` so the router can swap them, and local paths get a `?v=<build time>` suffix so browsers never use stale files.
 
-Local paths get a `?v=<build time>` suffix so browsers never use stale files; full `https://` URLs are left as-is.
+**No-reload navigation.** `router.js` intercepts clicks on links to the site's own pages (same origin, path ending in `/`). It fetches the target page and swaps in its `<main>`, `<title>`, and page stylesheets; the header, nav, and footer never reload.
+- URLs, Back/Forward (with scroll restore), and `#anchor` links behave like normal pages.
+- Ctrl/Cmd-click, new-tab links, files, and other sites are left to the browser. Any failure falls back to a normal page load.
+- Clicking the current page's own link scrolls to the top.
+- The router emits two events on `document`:
+  - `site:navigate` (detail `{ url, link }`): a page change has started. Close or hide anything open.
+  - `site:pageload` (detail `{ activeHref }`): new content is in place. Also fires on first load.
+- **Page scripts must never run setup only once at load.** They load once for the whole site, so they use delegated listeners on `document` or react to `site:pageload`. A per-page `<script>` would not run after a swap.
 
 **Stylesheets by page:**
 - `home.css`: About.
@@ -49,14 +54,12 @@ Local paths get a `?v=<build time>` suffix so browsers never use stale files; fu
 - `projects.css`: Projects. Also loaded on About for the featured cards.
 - `media.css`: photo grid and lightbox. Also loaded on About.
 
-**Scripts:**
-- `nav.js`, every page:
-  - the sliding nav underline (0.25 s, then navigates);
-  - clicking the current page's button scrolls to top instead of reloading;
-  - the narrow-screen nav scrolls sideways, and the current page's button is scrolled into view.
-- `lightbox.js`, Media and About: click a photo to view it large with its caption. Esc, a click, or × closes it.
-- `doc-preview.js` with pdf.js 2.16.105 from cdnjs, Experience: draws the first page of each PDF document as its thumbnail. The pdf.js version appears in both `experience.html` and `doc-preview.js`.
-- `course-tooltip.js`, Experience: one shared tooltip for coursework codes, clamped to stay on screen.
+**Scripts** (all loaded on every page, in this order, by `default.html`):
+- `nav.js`: the sliding nav underline (0.25 s) on `site:navigate`, synced to the new page on `site:pageload`. The narrow-screen nav scrolls sideways, and the current page's button is scrolled into view.
+- `lightbox.js`: click any `.gallery-item` to view it large with its caption. Esc, a click, or × closes it; it also closes on navigation.
+- `course-tooltip.js`: one shared tooltip for `.course` codes, clamped to stay on screen.
+- `doc-preview.js`: on `site:pageload`, draws the first page of each PDF document as its thumbnail. It loads pdf.js 2.16.105 from cdnjs only when needed; that version is pinned in this file only.
+- `router.js`: no-reload navigation (above). Loaded last so the other scripts are listening before its first `site:pageload`.
 
 **Layout constants:** content max width 1072px with 24px side padding; one breakpoint at 900px (smaller nav text, About photo hidden), plus 720px for About text size.
 
@@ -107,6 +110,7 @@ Local paths get a `?v=<build time>` suffix so browsers never use stale files; fu
 ## Gotchas
 
 - The `underline` class is shared by nav links and footer links. Nav-only styling must be scoped to `.nav-right`.
+- Everything outside `<main>` (header, footer, `<head>` apart from the title and page stylesheets) is kept from the first page loaded. Page-specific markup or styles must live inside `<main>` or in that page's `styles` list.
 - Changes to `_config.yml` need a container restart; content changes rebuild automatically.
 - Liquid comments (`{% comment %}`) keep markup out of the built site. HTML `<!-- -->` comments ship to visitors.
 - New root-level files that shouldn't be published must be added to `exclude` in `_config.yml`.

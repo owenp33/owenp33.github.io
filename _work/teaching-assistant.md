@@ -2,7 +2,7 @@
 title: Teaching Assistant
 org: UMN – College of Science & Engineering
 dates: January 2025 – December 2025
-order: 2
+order: 3
 linked: false
 ---
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.

@@ -51,11 +51,21 @@
         tooltip.style.visibility = 'hidden';
     }
 
-    document.querySelectorAll('.course[data-tooltip]').forEach(function (course) {
-        course.addEventListener('mouseenter', function () { show(course); });
-        course.addEventListener('mouseleave', hide);
+    document.addEventListener('mouseover', function (event) {
+        var course = event.target.closest('.course[data-tooltip]');
+        if (course && !course.contains(event.relatedTarget)) {
+            show(course);
+        }
+    });
+
+    document.addEventListener('mouseout', function (event) {
+        var course = event.target.closest('.course[data-tooltip]');
+        if (course && !course.contains(event.relatedTarget)) {
+            hide();
+        }
     });
 
     window.addEventListener('scroll', hide, { passive: true });
     window.addEventListener('resize', hide);
+    document.addEventListener('site:navigate', hide);
 })();
